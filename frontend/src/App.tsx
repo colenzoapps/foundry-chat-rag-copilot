@@ -1,122 +1,151 @@
-import { useState } from 'react'
-import heroImg from './assets/hero.png'
-import reactLogo from './assets/react.svg'
-import viteLogo from './assets/vite.svg'
-import './App.css'
+import { useCallback, useEffect, useReducer, useRef, useState } from 'react'
+import {
+  deleteKnowledge,
+  getHealth,
+  listKnowledge,
+  streamChat,
+  uploadKnowledge,
+  type KBFile,
+} from './api/client'
+import { ChatPane } from './components/ChatPane'
+import { SetupBanner } from './components/SetupBanner'
+import { Sidebar } from './components/Sidebar'
+import { chatReducer, initialChatState } from './state/chat'
 
-function App() {
-  const [count, setCount] = useState(0)
+type Theme = 'light' | 'dark'
 
-  return (
-    <>
-      <section id="center">
-        <div className="hero">
-          <img src={heroImg} className="base" width="170" height="179" alt="" />
-          <img src={reactLogo} className="framework" alt="React logo" />
-          <img src={viteLogo} className="vite" alt="Vite logo" />
-        </div>
-        <div>
-          <h1>Get started</h1>
-          <p>
-            Edit <code>src/App.tsx</code> and save to test <code>HMR</code>
-          </p>
-        </div>
-        <button
-          type="button"
-          className="counter"
-          onClick={() => setCount((count) => count + 1)}
-        >
-          Count is {count}
-        </button>
-      </section>
-
-      <div className="ticks"></div>
-
-      <section id="next-steps">
-        <div id="docs">
-          <svg className="icon" role="presentation" aria-hidden="true">
-            <use href="/icons.svg#documentation-icon"></use>
-          </svg>
-          <h2>Documentation</h2>
-          <p>Your questions, answered</p>
-          <ul>
-            <li>
-              <a href="https://vite.dev/" target="_blank">
-                <img className="logo" src={viteLogo} alt="" />
-                Explore Vite
-              </a>
-            </li>
-            <li>
-              <a href="https://react.dev/" target="_blank">
-                <img className="button-icon" src={reactLogo} alt="" />
-                Learn more
-              </a>
-            </li>
-          </ul>
-        </div>
-        <div id="social">
-          <svg className="icon" role="presentation" aria-hidden="true">
-            <use href="/icons.svg#social-icon"></use>
-          </svg>
-          <h2>Connect with us</h2>
-          <p>Join the Vite community</p>
-          <ul>
-            <li>
-              <a href="https://github.com/vitejs/vite" target="_blank">
-                <svg
-                  className="button-icon"
-                  role="presentation"
-                  aria-hidden="true"
-                >
-                  <use href="/icons.svg#github-icon"></use>
-                </svg>
-                GitHub
-              </a>
-            </li>
-            <li>
-              <a href="https://chat.vite.dev/" target="_blank">
-                <svg
-                  className="button-icon"
-                  role="presentation"
-                  aria-hidden="true"
-                >
-                  <use href="/icons.svg#discord-icon"></use>
-                </svg>
-                Discord
-              </a>
-            </li>
-            <li>
-              <a href="https://x.com/vite_js" target="_blank">
-                <svg
-                  className="button-icon"
-                  role="presentation"
-                  aria-hidden="true"
-                >
-                  <use href="/icons.svg#x-icon"></use>
-                </svg>
-                X.com
-              </a>
-            </li>
-            <li>
-              <a href="https://bsky.app/profile/vite.dev" target="_blank">
-                <svg
-                  className="button-icon"
-                  role="presentation"
-                  aria-hidden="true"
-                >
-                  <use href="/icons.svg#bluesky-icon"></use>
-                </svg>
-                Bluesky
-              </a>
-            </li>
-          </ul>
-        </div>
-      </section>
-
-      <div className="ticks"></div>
-      <section id="spacer"></section>
-    </>
-  )
+function initialTheme(): Theme {
+  const saved = localStorage.getItem('theme')
+  if (saved === 'light' || saved === 'dark') return saved
+  return window.matchMedia('(prefers-color-scheme: dark)').matches ? 'dark' : 'light'
 }
 
-export default App
+const message = (e: unknown) => (e instanceof Error ? e.message : String(e))
+
+export default function App() {
+  const [chat, dispatch] = useReducer(chatReducer, initialChatState)
+  const [files, setFiles] = useState<KBFile[]>([])
+  const [storeName, setStoreName] = useState('')
+  const [uploading, setUploading] = useState<string[]>([])
+  const [uploadError, setUploadError] = useState<string>()
+  const [webSearch, setWebSearch] = useState(true)
+  const [fileSearch, setFileSearch] = useState(true)
+  const [setupProblem, setSetupProblem] = useState<string>()
+  const [theme, setTheme] = useState<Theme>(initialTheme)
+
+  const controller = useRef<AbortController | null>(null)
+  const conversation = useRef(chat.conversationId)
+  conversation.current = chat.conversationId
+
+  const streaming = chat.messages.some((m) => m.streaming)
+
+  useEffect(() => {
+    document.documentElement.dataset.theme = theme
+    localStorage.setItem('theme', theme)
+  }, [theme])
+
+  useEffect(() => {
+    getHealth()
+      .then((h) => {
+        if (!h.configOk) setSetupProblem('Azure settings are missing. Copy backend/.env.example to backend/.env and fill it in.')
+        else if (!h.authOk) setSetupProblem('Not signed in to Azure. Run az login in a terminal, then reload this page.')
+      })
+      .catch(() => setSetupProblem('The backend is not running. Start it with scripts/dev.sh, then reload.'))
+    listKnowledge()
+      .then((k) => {
+        setFiles(k.files)
+        setStoreName(k.storeName)
+      })
+      .catch(() => {
+        /* surfaced by the health banner */
+      })
+  }, [])
+
+  const send = useCallback(
+    async (text: string) => {
+      if (streaming) return
+      const convId = conversation.current
+      dispatch({ type: 'send', text })
+      const ctrl = new AbortController()
+      controller.current = ctrl
+      try {
+        await streamChat(
+          {
+            message: text,
+            previousResponseId: chat.previousResponseId,
+            webSearch,
+            fileSearch: fileSearch && files.length > 0,
+          },
+          (e) => dispatch({ type: 'sse', conversationId: convId, event: e.event, data: e.data }),
+          ctrl.signal,
+        )
+      } catch (e) {
+        if (!ctrl.signal.aborted) {
+          dispatch({ type: 'sse', conversationId: convId, event: 'error', data: { message: message(e) } })
+        }
+      } finally {
+        // Covers a stream that closed without a final event.
+        if (conversation.current === convId) dispatch({ type: 'stop' })
+        if (controller.current === ctrl) controller.current = null
+      }
+    },
+    [streaming, chat.previousResponseId, webSearch, fileSearch, files.length],
+  )
+
+  const stop = () => {
+    controller.current?.abort()
+    dispatch({ type: 'stop' })
+  }
+
+  const newChat = () => {
+    controller.current?.abort()
+    dispatch({ type: 'reset' })
+  }
+
+  const upload = async (picked: File[]) => {
+    setUploadError(undefined)
+    setUploading(picked.map((f) => f.name))
+    try {
+      const k = await uploadKnowledge(picked)
+      setFiles(k.files)
+      setFileSearch(true)
+    } catch (e) {
+      setUploadError(message(e))
+    } finally {
+      setUploading([])
+    }
+  }
+
+  const remove = async (id: string) => {
+    setUploadError(undefined)
+    try {
+      setFiles((await deleteKnowledge(id)).files)
+    } catch (e) {
+      setUploadError(message(e))
+    }
+  }
+
+  return (
+    <div className="app">
+      <Sidebar
+        storeName={storeName}
+        files={files}
+        uploading={uploading}
+        uploadError={uploadError}
+        webSearch={webSearch}
+        fileSearch={fileSearch}
+        theme={theme}
+        onUpload={upload}
+        onDelete={remove}
+        onWebSearch={setWebSearch}
+        onFileSearch={setFileSearch}
+        onNewChat={newChat}
+        onToggleTheme={() => setTheme((t) => (t === 'dark' ? 'light' : 'dark'))}
+      />
+      <div className="main">
+        {setupProblem && <SetupBanner message={setupProblem} />}
+        <ChatPane messages={chat.messages} streaming={streaming} onSend={send} onStop={stop} />
+      </div>
+    </div>
+  )
+}

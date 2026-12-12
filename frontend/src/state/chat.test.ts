@@ -59,3 +59,13 @@ describe('chatReducer', () => {
     expect(s).toBe(fresh)
   })
 })
+
+describe('chatReducer stop', () => {
+  it('stop ends streaming without an error and keeps text', () => {
+    const s0 = sse(sent(), 'delta', { text: 'Partial' })
+    const s = chatReducer(s0, { type: 'stop' })
+    expect(last(s).streaming).toBe(false)
+    expect(last(s).error).toBeUndefined()
+    expect(last(s).text).toBe('Partial')
+  })
+})

@@ -1,4 +1,7 @@
-/** Suggested questions shown in the empty chat. Edit freely for your own demo. */
+/** Demo copy. Edit freely for your own CV. */
+export const CANDIDATE_NAME = 'Colin'
+
+/** Suggested questions shown in the empty chat. */
 export const STARTER_PROMPTS: string[] = [
   'What Azure AI experience does Colin have?',
   "Summarise Colin's RAG and agent work in three bullets.",

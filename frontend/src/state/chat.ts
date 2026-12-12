@@ -21,6 +21,7 @@ export type ChatAction =
   | { type: 'send'; text: string }
   | { type: 'sse'; conversationId: number; event: string; data: unknown }
   | { type: 'reset' }
+  | { type: 'stop' }
 
 export const initialChatState: ChatState = { messages: [], conversationId: 0 }
 
@@ -46,6 +47,9 @@ export function chatReducer(state: ChatState, action: ChatAction): ChatState {
           { id: newId(), role: 'assistant', text: '', tools: [], citations: [], streaming: true },
         ],
       }
+
+    case 'stop':
+      return updateLastAssistant(state, (m) => ({ ...m, streaming: false }))
 
     case 'reset':
       return { messages: [], previousResponseId: undefined, conversationId: state.conversationId + 1 }

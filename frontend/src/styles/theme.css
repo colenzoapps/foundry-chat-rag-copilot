@@ -1,0 +1,90 @@
+/* Design tokens. One accent (signal amber) is reserved for "live" activity. */
+:root {
+  --paper: #edf0f3;
+  --surface: #ffffff;
+  --ink: #182230;
+  --ink-2: #4a5568;
+  --ink-3: #6b7686;
+  --rule: #c9d0d9;
+  --rule-soft: #dde2e8;
+  --signal: #d99a00;
+  --signal-glow: rgb(217 154 0 / 0.28);
+  --link: #23478c;
+  --danger: #a8322d;
+  --danger-bg: #fbeceb;
+
+  --font-ui: 'Hanken Grotesk Variable', system-ui, sans-serif;
+  --font-read: 'Newsreader Variable', Georgia, serif;
+
+  /* Type scale, ratio 1.25 */
+  --t-xs: 0.8125rem;  /* 13 */
+  --t-sm: 0.875rem;   /* 14 */
+  --t-md: 1rem;       /* 16 */
+  --t-read: 1.125rem; /* 18 */
+  --t-lg: 1.25rem;    /* 20 */
+  --t-xl: 1.5625rem;  /* 25 */
+  --t-display: 2.75rem;
+
+  color-scheme: light;
+}
+
+:root[data-theme='dark'] {
+  --paper: #0f1722;
+  --surface: #162131;
+  --ink: #e5eaf1;
+  --ink-2: #a3aebd;
+  --ink-3: #7f8b9c;
+  --rule: #2c3a4c;
+  --rule-soft: #223042;
+  --signal: #f2b33d;
+  --signal-glow: rgb(242 179 61 / 0.3);
+  --link: #93b4f2;
+  --danger: #f08a83;
+  --danger-bg: #3a1f22;
+
+  color-scheme: dark;
+}
+
+*,
+*::before,
+*::after {
+  box-sizing: border-box;
+}
+
+html,
+body,
+#root {
+  height: 100%;
+  margin: 0;
+}
+
+body {
+  background: var(--paper);
+  color: var(--ink);
+  font-family: var(--font-ui);
+  font-size: var(--t-md);
+  line-height: 1.5;
+  -webkit-font-smoothing: antialiased;
+}
+
+button,
+input,
+textarea {
+  font: inherit;
+  color: inherit;
+}
+
+:focus-visible {
+  outline: 2px solid var(--link);
+  outline-offset: 2px;
+  border-radius: 4px;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  *,
+  *::before,
+  *::after {
+    animation: none !important;
+    transition: none !important;
+  }
+}
