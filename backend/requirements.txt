@@ -1,0 +1,6 @@
+fastapi
+uvicorn[standard]
+openai
+azure-identity
+pydantic-settings
+python-multipart
