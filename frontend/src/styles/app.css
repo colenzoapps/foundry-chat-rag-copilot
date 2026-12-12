@@ -462,6 +462,32 @@
   text-decoration-thickness: 1px;
   text-underline-offset: 2px;
 }
+.answer__body table {
+  display: block;
+  overflow-x: auto;
+  margin: 0 0 1.1em;
+  border-collapse: collapse;
+  font-size: 0.94em;
+  line-height: 1.5;
+}
+.answer__body th,
+.answer__body td {
+  padding: 0.6rem 1rem 0.6rem 0;
+  border-bottom: 1px solid var(--rule);
+  text-align: left;
+  vertical-align: top;
+}
+.answer__body th {
+  font-family: var(--font-ui);
+  font-size: var(--t-sm);
+  font-weight: 650;
+  color: var(--ink-2);
+  border-bottom-color: var(--ink-3);
+}
+.answer__body td:first-child {
+  min-width: 10rem;
+  font-weight: 600;
+}
 .answer__body code {
   font-size: 0.85em;
   padding: 0.1em 0.35em;
