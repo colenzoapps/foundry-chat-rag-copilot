@@ -100,3 +100,21 @@ def test_knowledge_auth_failure_returns_503(settings):
     r = http.get("/api/knowledge")
     assert r.status_code == 503
     assert "az login" in r.json()["detail"]
+
+
+def test_azure_api_error_returns_502_with_detail(settings):
+    import httpx
+    import openai
+
+    class ForbiddenKB(FakeKB):
+        def list_files(self):
+            raise openai.PermissionDeniedError(
+                "Principal does not have access",
+                response=httpx.Response(403, request=httpx.Request("GET", "https://example")),
+                body=None,
+            )
+
+    http = TestClient(main.create_app(client=FakeClient(), kb=ForbiddenKB(), settings=settings))
+    r = http.get("/api/knowledge")
+    assert r.status_code == 502
+    assert "does not have access" in r.json()["detail"]

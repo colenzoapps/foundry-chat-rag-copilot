@@ -103,3 +103,32 @@ def test_stream_chat_unexpected_error_becomes_error_event(settings):
     client = FakeClient(error=RuntimeError("boom"))
     body = "".join(stream_chat(client, settings, req(), None, False))
     assert body.startswith("event: error\n") and "boom" in body
+
+
+class ClosableStream:
+    def __init__(self, events):
+        self.events = events
+        self.closed = False
+
+    def __iter__(self):
+        return iter(self.events)
+
+    def close(self):
+        self.closed = True
+
+
+def test_stream_chat_closes_upstream_when_client_disconnects(settings):
+    stream = ClosableStream([to_ns({"type": "response.output_text.delta", "delta": "a"})] * 5)
+    client = FakeClient()
+    client.responses.create = lambda **kw: stream
+    gen = stream_chat(client, settings, req(), None, False)
+    next(gen)
+    gen.close()  # what Starlette does when the browser aborts
+    assert stream.closed is True
+
+
+def test_translate_incomplete_reports_reason():
+    ev = to_ns({"type": "response.incomplete",
+                "response": {"id": "resp_9", "incomplete_details": {"reason": "max_output_tokens"}}})
+    out = translate_event(ev)
+    assert out[0][0] == "error" and "max_output_tokens" in out[0][1]["message"]

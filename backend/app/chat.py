@@ -78,6 +78,11 @@ def translate_event(event, resolve_filename: Callable[[str], str] | None = None)
     if etype == "response.completed":
         return [("done", {"response_id": event.response.id})]
 
+    if etype == "response.incomplete":
+        details = getattr(event.response, "incomplete_details", None)
+        reason = getattr(details, "reason", None) or "unknown reason"
+        return [("error", {"message": f"The answer was cut short ({reason})."})]
+
     if etype == "response.failed":
         err = getattr(event.response, "error", None)
         return [("error", {"message": getattr(err, "message", None) or "The model request failed."})]
@@ -126,14 +131,21 @@ def stream_chat(
             stream = create(None)
 
         seen_citations: set[str] = set()
-        for event in stream:
-            for name, data in translate_event(event, resolve_filename):
-                if name == "citation":
-                    key = data.get("url") or data.get("file_id")
-                    if key in seen_citations:
-                        continue
-                    seen_citations.add(key)
-                yield format_sse(name, data)
+        try:
+            for event in stream:
+                for name, data in translate_event(event, resolve_filename):
+                    if name == "citation":
+                        key = data.get("url") or data.get("file_id")
+                        if key in seen_citations:
+                            continue
+                        seen_citations.add(key)
+                    yield format_sse(name, data)
+        finally:
+            # Runs when the browser disconnects (Stop / New chat) too, so the
+            # model stops generating, and billing, straight away.
+            close = getattr(stream, "close", None)
+            if close:
+                close()
     except ClientAuthenticationError:
         yield format_sse("error", {"message": AUTH_ERROR_MESSAGE})
     except Exception as exc:  # surface anything else to the UI rather than a dead stream

@@ -2,6 +2,7 @@
 
 from functools import cached_property
 
+import openai
 from azure.core.exceptions import ClientAuthenticationError
 from fastapi import FastAPI, File, HTTPException, Request, UploadFile
 from fastapi.concurrency import run_in_threadpool
@@ -47,6 +48,11 @@ def create_app(client=None, kb=None, settings: Settings | None = None) -> FastAP
     @app.exception_handler(ClientAuthenticationError)
     async def auth_error(_: Request, __: ClientAuthenticationError):
         return JSONResponse(status_code=503, content={"detail": AUTH_ERROR_MESSAGE})
+
+    @app.exception_handler(openai.APIError)
+    async def azure_error(_: Request, exc: openai.APIError):
+        # e.g. wrong endpoint or missing role: show Azure's own message in the UI
+        return JSONResponse(status_code=502, content={"detail": f"Azure OpenAI error: {exc}"})
 
     def knowledge_payload() -> dict:
         return {

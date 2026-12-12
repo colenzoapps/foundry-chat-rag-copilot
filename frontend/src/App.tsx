@@ -56,9 +56,7 @@ export default function App() {
         setFiles(k.files)
         setStoreName(k.storeName)
       })
-      .catch(() => {
-        /* surfaced by the health banner */
-      })
+      .catch((e) => setUploadError(message(e)))
   }, [])
 
   const send = useCallback(
