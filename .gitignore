@@ -3,10 +3,6 @@
 private/
 .vector_store
 
-# internal working notes / tooling
-docs/superpowers/
-.superpowers/
-
 # python
 .venv/
 __pycache__/
