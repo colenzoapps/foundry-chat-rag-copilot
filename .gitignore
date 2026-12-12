@@ -1,0 +1,20 @@
+# secrets & private data
+.env
+private/
+.vector_store
+
+# internal working notes / tooling
+docs/superpowers/
+.superpowers/
+
+# python
+.venv/
+__pycache__/
+*.pyc
+.pytest_cache/
+
+# node
+node_modules/
+dist/
+
+.DS_Store
